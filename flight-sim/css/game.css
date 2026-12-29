@@ -1,0 +1,59 @@
+/* Three text sizes: 32, 20, 16. One corner size: 12. Orange is only on things you can tap. Spacing in fours. */
+:root { --panel: #12302b; --line: #2c4f49; --ink: #ffffff; --soft: #c3d3cf; --tap: #ff6a2b; --press: #d9521a; --r: 12px; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { color-scheme: dark; background: #0c201d; color: var(--ink); font: 500 16px/1.35 Barlow, "Helvetica Neue", Arial, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+#stage { position: fixed; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; container-type: size; --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); --l: env(safe-area-inset-left, 0px); --rt: env(safe-area-inset-right, 0px); }
+#stage.turn { transform-origin: 0 0; --t: env(safe-area-inset-right, 0px); --b: env(safe-area-inset-left, 0px); --l: env(safe-area-inset-top, 0px); --rt: env(safe-area-inset-bottom, 0px); }
+canvas#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+h1, .read b { font: 600 32px/1 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+h2, .main, #thrText, #cText { font: 600 20px/1.2 "Barlow Condensed", "Arial Narrow", Arial, sans-serif; }
+button { font: 600 16px/1.1 Barlow, "Helvetica Neue", Arial, sans-serif; min-height: 44px; padding: 8px 12px; border: 0; border-radius: var(--r); color: var(--tap); background: var(--panel); cursor: pointer; touch-action: manipulation; }
+button:active, button.on { background: var(--tap); color: #1b0d05; }
+button:focus-visible, input:focus-visible, [role=slider]:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.main { width: 100%; min-height: 52px; background: var(--tap); color: #1b0d05; }
+.main:active { background: var(--press); }
+.quiet { background: var(--line); color: #ffb793; }
+
+#loading { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 12px; padding: 24px clamp(24px, 12cqw, 120px); background: #0c201d; }
+.bar { width: min(420px, 100%); height: 8px; border-radius: var(--r); background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: #fff; transition: width .25s linear; }
+#stage:not(.load) #loading { display: none; }
+
+#menu header { position: absolute; left: calc(var(--l) + 20px); top: calc(var(--t) + 16px); max-width: 44cqw; padding: 12px 16px; border-radius: var(--r); background: var(--panel); }
+#mKind { color: var(--soft); margin: 4px 0; }
+#menu .step { position: absolute; bottom: calc(var(--b) + 20px); width: 64px; height: 56px; }
+.step svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#prev { left: calc(var(--l) + 20px); } #next { left: calc(var(--l) + 92px); }
+#menu aside { position: absolute; right: calc(var(--rt) + 16px); top: calc(var(--t) + 12px); bottom: calc(var(--b) + 12px); width: min(300px, 42cqw); display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--r); background: var(--panel); }
+#ports { display: grid; gap: 4px; } #ports button, #mapList button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: var(--line); color: #ffb793; text-align: left; }
+#ports button.on, #mapList button.on { background: var(--tap); color: #1b0d05; } #ports small, #mapList small { font: inherit; font-weight: 500; }
+#mNote { color: var(--soft); flex: 1; }
+
+.read { position: absolute; top: calc(var(--t) + 12px); display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: var(--r); background: var(--panel); font-variant-numeric: tabular-nums; } .read span { color: var(--soft); }
+#rSpeed { left: calc(var(--l) + 16px); min-width: 116px; } #rAlt { right: calc(var(--rt) + 16px); min-width: 136px; justify-content: flex-end; }
+#rNav { position: absolute; top: calc(var(--t) + 12px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 12px; border-radius: var(--r); background: var(--panel); white-space: nowrap; font-variant-numeric: tabular-nums; } #arrow { width: 20px; height: 20px; fill: #fff; flex: none; } #near { color: var(--soft); }
+#msg { position: absolute; top: calc(var(--t) + 72px); left: 50%; transform: translateX(-50%); max-width: 56cqw; padding: 8px 12px; border-radius: var(--r); background: var(--panel); text-align: center; } #msg:empty { display: none; } #msg.bad { background: #a3200f; }
+#thr { position: absolute; left: calc(var(--l) + 16px); bottom: calc(var(--b) + 16px); width: 76px; height: min(216px, 54cqh); border-radius: var(--r); background: var(--panel); overflow: hidden; touch-action: none; } #thr i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--tap); } #thrText { position: absolute; inset: auto 0 12px; text-align: center; color: #fff; }
+#side { position: absolute; right: calc(var(--rt) + 16px); top: calc(var(--t) + 68px); display: flex; gap: 8px; }
+#acts { position: absolute; left: calc(var(--l) + 104px); bottom: calc(var(--b) + 16px); display: flex; flex-wrap: wrap-reverse; gap: 8px; max-width: calc(100cqw - 104px - 208px - var(--l) - var(--rt)); } #acts button { min-width: 88px; min-height: 48px; font-variant-numeric: tabular-nums; }
+#stick { position: absolute; right: calc(var(--rt) + 24px); bottom: calc(var(--b) + 16px); width: 156px; height: 156px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .55); background: rgba(18, 48, 43, .40); pointer-events: none; } #stick i { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; border-radius: 50%; background: var(--tap); }
+#rud { position: absolute; left: calc(var(--l) + 104px); bottom: calc(var(--b) + 76px); width: 200px; height: 44px; border-radius: var(--r); background: var(--panel); touch-action: none; } #rud i { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 48px; margin-left: -24px; border-radius: var(--r); background: var(--tap); }
+
+.sheet { position: absolute; border-radius: var(--r); background: var(--panel); padding: 16px; }
+#card { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100cqw - 32px)); display: grid; gap: 12px; } #cText { color: var(--soft); } .pair { display: flex; gap: 8px; } .pair button { flex: 1; }
+#set { inset: calc(var(--t) + 12px) max(calc(var(--l) + 12px), calc(50cqw - 380px)) calc(var(--b) + 12px); display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 12px; } .scroll { overflow-y: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.row { display: flex; justify-content: space-between; margin-top: 12px; } output { font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; height: 44px; margin: 0; accent-color: var(--tap); touch-action: none; }
+#opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; } #opts fieldset { border: 0; margin: 0; padding: 0; } #opts legend { padding: 0 0 4px; } .seg { display: flex; gap: 4px; } .seg button { flex: 1; padding: 8px 4px; background: var(--line); color: #ffb793; } .seg button.on { background: var(--tap); color: #1b0d05; }
+#map { inset: calc(var(--t) + 12px) calc(var(--rt) + 12px) calc(var(--b) + 12px) calc(var(--l) + 12px); display: flex; gap: 16px; } .mapBox { position: relative; height: 100%; aspect-ratio: 1; flex: none; } #mapC { width: 100%; height: 100%; border-radius: var(--r); display: block; } #mapPins i { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 3px solid #fff; background: var(--panel); } #mapPins i.you { width: 0; height: 0; margin: -10px -8px; border: 8px solid transparent; border-bottom: 20px solid #fff; border-top: 0; border-radius: 0; background: none; } .mapSide { flex: 1; display: flex; flex-direction: column; gap: 8px; } #mapList { flex: 1; display: grid; gap: 4px; align-content: start; }
+
+@container (max-width: 640px) {
+  #menu header { max-width: none; right: calc(var(--rt) + 16px); left: calc(var(--l) + 16px); } #menu aside { left: calc(var(--l) + 16px); width: auto; top: auto; } #menu .step { bottom: 50%; } #prev { left: calc(var(--l) + 16px); } #next { left: auto; right: calc(var(--rt) + 16px); }
+  #rNav { top: calc(var(--t) + 120px); left: calc(var(--l) + 16px); transform: none; } #msg { top: calc(var(--t) + 176px); max-width: 88cqw; width: max-content; } #acts { left: calc(var(--l) + 16px); bottom: calc(var(--b) + 248px); max-width: 88cqw; } #rud { bottom: calc(var(--b) + 308px); left: calc(var(--l) + 16px); }
+  #opts { grid-template-columns: minmax(0, 1fr); } #map { flex-direction: column; } .mapBox { height: auto; width: 100%; }
+}
+@container (max-height: 420px) { #mBlurb { max-width: 36cqw; } #menu aside { gap: 6px; padding: 12px; } #ports button { min-height: 44px; } .main { min-height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }

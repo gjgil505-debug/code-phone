@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alaska flight simulator</title>
+<meta name="claude:search" content="A realistic 3D flight simulator set in the mountains of Alaska. You pick a real aircraft, such as a Cessna 182, Super Cub, P-51 Mustang, F-16, F-35, Learjet, Boeing 707 or 747, take off from one of four airports, and fly free over glaciers, fjords and spruce forest with touch controls, from outside or from the cockpit. It has snow tracks, valley fog, northern lights and planes that break apart in a crash. Also a plane game or flying game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@500;600&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="stage" class="load">
+  <canvas id="view"></canvas>
+
+  <section id="loading"><h1>Alaska flight simulator</h1><p id="loadText">Raising the mountains</p><div class="bar"><i id="loadBar"></i></div></section>
+
+  <section id="menu" hidden>
+    <header><h1 id="mName"></h1><p id="mKind"></p><p id="mBlurb"></p></header>
+    <button id="prev" class="step" aria-label="Previous plane"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="next" class="step" aria-label="Next plane"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <aside><h2>Take off from</h2><div id="ports"></div><p id="mNote"></p><button id="openSet" class="quiet"></button><button id="fly" class="main">Fly</button></aside>
+  </section>
+
+  <section id="hud" hidden>
+    <div class="read" id="rSpeed"><b id="spd">0</b><span>knots</span></div>
+    <div class="read" id="rAlt"><b id="alt">0</b><span>feet</span></div>
+    <div id="rNav"><span id="hdg">000°</span><svg id="arrow" viewBox="0 0 24 24"><path d="M12 3l7 17-7-4-7 4z"/></svg><span id="near"></span></div>
+    <p id="msg" role="status"></p>
+    <div id="thr" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i id="thrFill"></i><span id="thrText">0%</span></div>
+    <div id="side"><button id="bMenu">Menu</button><button id="bView">View</button><button id="bMap">Map</button></div>
+    <div id="acts"><button id="bBrake">Brake</button><button id="bFlap">Flaps 0</button><button id="bGear">Gear down</button><button id="bSpray">Spray</button></div>
+    <div id="rud" role="slider" aria-label="Rudder" tabindex="0"><i></i></div>
+    <div id="stick"><i></i></div>
+  </section>
+
+  <section id="map" class="sheet" hidden><div class="mapBox"><canvas id="mapC" width="720" height="720"></canvas><div id="mapPins"></div></div><div class="mapSide"><h2>Map</h2><p>Tap an airport to point the arrow at it.</p><div id="mapList"></div><button id="mapClose" class="main">Back to flying</button></div></section>
+
+  <section id="set" class="sheet" hidden><div class="scroll"><h2>Weather, time and controls</h2><label class="row" for="hour"><span>Time of day</span><output id="hourOut"></output></label><input id="hour" type="range" min="0" max="23.75" step="0.25"><div id="opts"></div></div><button id="setDone" class="main">Done</button></section>
+
+  <section id="card" class="sheet" hidden><h2 id="cTitle"></h2><p id="cText"></p><button id="cMain" class="main"></button><div class="pair"><button id="cAgain" class="quiet">Start over</button><button id="cPlane" class="quiet">Change plane</button><button id="cSet" class="quiet">Settings</button></div></section>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="js/fleet.js"></script>
+<script src="js/world.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/planes.js"></script>
+<script src="js/cockpit.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
