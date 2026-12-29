@@ -206,5 +206,20 @@
       return h;
     };
   }
-  root.World = { SIZE, N, CELL, generate, sampler, rng, makeNoise };
+  // Extra maps for the graphics: coarse heights, valley floors, height ranges and a repeating noise picture.
+  function prep(H) {
+    const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer), half = v => { f32[0] = v; const x = u32[0], s = (x >>> 16) & 0x8000, e = ((x >>> 23) & 255) - 112, m = x & 0x7fffff; return e <= 0 ? (e < -10 ? s : s | (((m | 0x800000) >> (14 - e)))) : e >= 31 ? s | 0x7bff : s | (e << 10) | (m >> 13); };
+    const L = 1024, low = new Uint16Array(L * L * 2), lo = new Float32Array(L * L);
+    for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const i = (y * N + x) * 2, h = (H[i] + H[i + 1] + H[i + N] + H[i + N + 1]) / 4, hi = Math.floor(h / 16) * 16, k = y * L + x; lo[k] = h; low[k * 2] = half(hi); low[k * 2 + 1] = half(h - hi); }
+    const F = 256; let fl = new Float32Array(F * F); for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) { let m = 1e9; for (let v = -6; v < 10; v += 2) for (let u = -6; u < 10; u += 2) m = Math.min(m, lo[Math.max(0, Math.min(L - 1, y * 4 + v)) * L + Math.max(0, Math.min(L - 1, x * 4 + u))]); fl[y * F + x] = m; }
+    for (let t = 0; t < 3; t++) { const g = new Float32Array(F * F); for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) { let q = 0, c = 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) { const X = x + u, Y = y + v; if (X < 0 || Y < 0 || X >= F || Y >= F) continue; q += fl[Y * F + X]; c++; } g[y * F + x] = q / c; } fl = g; }
+    const floor = new Uint16Array(F * F); for (let i = 0; i < F * F; i++) floor[i] = half(fl[i]);
+    const mm = []; let n = N, a = H, b = H; while (n > 1) { const h = n / 2, mn = new Float32Array(h * h), mx = new Float32Array(h * h); for (let y = 0; y < h; y++) for (let x = 0; x < h; x++) { const i = (y * n + x) * 2; mn[y * h + x] = Math.min(a[i], a[i + 1], a[i + n], a[i + n + 1]); mx[y * h + x] = Math.max(b[i], b[i + 1], b[i + n], b[i + n + 1]); } mm.push({ n: h, mn, mx }); a = mn; b = mx; n = h; }
+    // Repeating noise: height, its slope in x and y, and a second pattern.
+    const T = 512, R = rng(9), noise = (c0, oct, gain, ridge) => { const o = new Float32Array(T * T); let c = c0, amp = 1; for (let k = 0; k < oct && c <= T; k++, c *= 2, amp *= gain) { const g = new Float32Array(c * c); for (let i = 0; i < c * c; i++) g[i] = R(); const st = c / T; for (let y = 0; y < T; y++) { const v = y * st, b = v | 0, fy = v - b, sy = fy * fy * (3 - 2 * fy), r0 = b * c, r1 = ((b + 1) % c) * c; for (let x = 0; x < T; x++) { const u = x * st, d = u | 0, fx = u - d, sx = fx * fx * (3 - 2 * fx), e = (d + 1) % c; let q = (g[r0 + d] * (1 - sx) + g[r0 + e] * sx) * (1 - sy) + (g[r1 + d] * (1 - sx) + g[r1 + e] * sx) * sy; if (ridge) q = 1 - Math.abs(q * 2 - 1); o[y * T + x] += q * amp; } } } let sm = 0, s2 = 0; for (const q of o) { sm += q; s2 += q * q; } sm /= T * T; const sd = Math.sqrt(s2 / T / T - sm * sm); for (let i = 0; i < T * T; i++) o[i] = Math.max(0, Math.min(1, 0.5 + (o[i] - sm) / sd * 0.19)); return o; };
+    const A = noise(6, 7, 0.56), Bn = noise(9, 6, 0.6, true), det = new Uint8Array(T * T * 4), C = noise(16, 5, 0.72);
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const i = y * T + x, xp = y * T + (x + 1) % T, xm = y * T + (x + T - 1) % T, yp = ((y + 1) % T) * T + x, ym = ((y + T - 1) % T) * T + x; det[i * 4] = 255 * A[i]; det[i * 4 + 1] = Math.max(0, Math.min(255, 127.5 + 1500 * (A[xp] - A[xm] + 0.4 * (C[xp] - C[xm])))); det[i * 4 + 2] = Math.max(0, Math.min(255, 127.5 + 1500 * (A[yp] - A[ym] + 0.4 * (C[yp] - C[ym])))); det[i * 4 + 3] = 255 * Bn[i]; }
+    return { low, floor, mm, det };
+  }
+  root.World = { prep, SIZE, N, CELL, generate, sampler, rng, makeNoise };
 })(typeof self !== 'undefined' ? self : globalThis);

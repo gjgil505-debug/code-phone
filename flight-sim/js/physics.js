@@ -12,7 +12,7 @@
     let M, S, B, C, I, GEAR, HULL;
     function plane(p) { // load one aircraft; springs and dampers are sized from its weight
       ac = p; M = p.m; S = p.S; B = p.span; C = p.c; I = { x: p.I[0], y: p.I[1], z: p.I[2] }; HULL = p.hull; const zm = p.gear[0][1], zn = p.gear[2][1], nose = clamp(zm / (zm - zn), 0.04, 0.3), sag = M > 40000 ? 0.30 : 0.13;
-      GEAR = p.gear.map((g, i) => { const w = i < 2 ? (1 - nose) / 2 : nose, k = w * M * G / sag; return { x: g[0], y: -p.cg - sag, z: g[1], k, c: 1.5 * Math.sqrt(k * M * Math.max(w, 0.12)), steer: i < 2 ? 0 : p.tail ? -1 : 1, max: M * G * 6 }; }); s.ac = p; s.gear = 1; s.gearSet = 1;
+      GEAR = p.gear.map((g, i) => { const w = i < 2 ? (1 - nose) / 2 : nose, k = w * M * G / sag; return { x: g[0], y: -p.cg - sag + (i === 2 ? p.rise : 0), z: g[1], k, c: 1.5 * Math.sqrt(k * M * Math.max(w, 0.12)), steer: i < 2 ? 0 : p.tail ? -1 : 1, max: M * G * 6 }; }); s.ac = p; s.gear = 1; s.gearSet = 1;
     }
     // env.ground(x,z,out) -> height and slope; env.surface(x,z,h) -> {water,snow,forest,runway}
     const s = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, q: { x: 0, y: 0, z: 0, w: 1 }, w: { x: 0, y: 0, z: 0 }, rpm: 700, power: 0,
@@ -21,7 +21,7 @@
     const wind = { x: 0, z: 0, rough: 0 }, a = {}, t = {}, n = {}, slope = {}; let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 * 2 - 1;
 
     function reset(x, z, hdg, opt) {
-      opt = opt || {}; const h = env.ground(x, z); s.p = { x, y: opt.alt != null ? opt.alt : h + ac.cg + 0.02, z }; s.q = { x: 0, y: Math.sin(-hdg / 2), z: 0, w: Math.cos(-hdg / 2) };
+      opt = opt || {}; const h = env.ground(x, z); s.p = { x, y: opt.alt != null ? opt.alt : h + ac.cg + 0.02, z }; { const sit = opt.speed ? 0 : ac.sit, cy = Math.cos(-hdg / 2), sy = Math.sin(-hdg / 2), cp = Math.cos(sit / 2), sp = Math.sin(sit / 2); s.q = { x: cy * sp, y: sy * cp, z: -sy * sp, w: cy * cp }; if (sit) s.p.y = h + ac.cg * Math.cos(sit) + ac.gear[0][1] * Math.sin(sit) + 0.02; }
       const sp = opt.speed || 0; s.v = { x: Math.sin(hdg) * sp, y: 0, z: -Math.cos(hdg) * sp }; s.w = { x: 0, y: 0, z: 0 }; s.crashed = null; s.touch = null; s.events.length = 0; s.dmg = { wingL: 1, wingR: 1, tail: 1, nose: 1, gear: [1, 1, 1] }; s.wasGround = !sp; s.airTime = sp ? 9 : 0; s.flapSet = s.flaps = 0; s.trim = 0; s.thI = 0; s.thT = sp ? 0.03 : 0; s.power = inp.throttle = sp ? (ac.jet ? 0.55 : 0.7) : 0; s.gear = s.gearSet = sp && ac.retract ? 0 : 1; s.ab = 0; s.mach = 0; s.onGround = !sp; s.rpm = ac.prop ? ac.prop.idle : 0.25; s.elev = s.ail = s.rud = 0; s.stall = 0;
     }
     const attitude = () => { const q = s.q, f = qrot(q, 0, 0, -1, {}), r = qrot(q, 1, 0, 0, {}), u = qrot(q, 0, 1, 0, {}); s.pitch = Math.asin(clamp(f.y, -1, 1)); s.bank = Math.atan2(-r.y, u.y); s.hdg = Math.atan2(f.x, -f.z); if (s.hdg < 0) s.hdg += 2 * Math.PI; };
@@ -110,7 +110,7 @@
         const cb = Math.cos(s.bank), sb = Math.sin(s.bank), tq = G * Math.abs(sb) * Math.abs(Math.tan(clamp(s.bank, -1.35, 1.35))) / V, rmax = ac.pitch * DEG, amax = ac.amax * DEG; let qw;
         if (inp.help) {
           if (Math.abs(inp.pitch) > 0.02) s.thT = clamp(s.thT + inp.pitch * dt * rmax, s.pitch - 0.2, s.pitch + 0.2); s.thT = clamp(s.thT, -1.0, 1.0); if (al > amax) s.thT = Math.min(s.thT, s.pitch - (al - amax) * 1.5);
-          if (s.onGround && inp.pitch <= 0.02) s.thT = ac.tail && s.ias > ac.vs * 0.5 ? s.pitch + (0.02 - s.pitch) * dt * 2 : s.pitch; qw = clamp((s.thT - s.pitch) * 2.4, -rmax, rmax) / Math.max(0.35, Math.abs(cb)) + tq * (cb > 0 ? 1 : 0);
+          if (s.onGround && inp.pitch <= 0.02) s.thT = ac.tail && s.ias > ac.vs * 0.45 ? s.thT + clamp(0.03 - s.thT, -dt * 0.12, dt * 0.12) : s.pitch; qw = clamp((s.thT - s.pitch) * 2.4, -rmax, rmax) / Math.max(0.35, Math.abs(cb)) + tq * (cb > 0 ? 1 : 0);
         } else { qw = inp.pitch * rmax + (Math.abs(inp.pitch) < 0.03 ? G * cb * Math.cos(s.pitch) / V * 0 + tq : 0); s.thT = s.pitch; }
         const gl = (ac.gmax - 0.2) * G / V; qw = clamp(qw, -gl * 0.5, gl); if (al > amax) qw = Math.min(qw, (amax - al) * 4); if (al < -0.12) qw = Math.max(qw, (-0.12 - al) * 4);
         e = hold(q, qw, I.x, C) - Cmb; e /= 1.28; const rm = ac.roll * DEG;

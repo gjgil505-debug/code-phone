@@ -30,6 +30,7 @@
   ];
   // Points that can touch the ground, from the real outline of each plane.
   for (const a of LIST) {
+    a.sit = a.tail ? ({ at802: 9, p51: 11 }[a.id] || 10) * D : 0; a.rise = a.tail ? Math.tan(a.sit) * (a.gear[2][1] - a.gear[0][1]) : 0; // tail-wheel planes rest nose-up
     const hs = a.span / 2, big = a.len > 40, low = ['at802', 'p51', 'lj35', 'b707', 'b744'].includes(a.id), front = a.id === 'b707' ? -20.4 : a.id === 'b744' ? -30.4 : a.id === 'lj35' ? -6.9 : a.id === 'f35' ? -7.3 : a.id === 'f16' ? -7.4 : -a.len * 0.29, back = front + a.len * 0.97;
     a.wingY = low ? (big ? -a.cg * 0.30 : a.id === 'at802' ? -0.55 : -0.55) : a.id === 'f16' || a.id === 'f35' ? 0.12 : a.id === 'dhc2' ? 1.05 : 0.92; a.front = front; a.back = back;
     const tipY = a.wingY + hs * (a.id === 'b707' ? 0.122 : a.id === 'b744' ? 0.122 : a.id === 'at802' ? 0.062 : a.id === 'p51' ? 0.085 : a.id === 'lj35' ? 0.045 : a.id === 'c182' ? 0.02 : 0), belly = -a.cg * (big ? 0.46 : a.id === 'lj35' ? 0.56 : a.id === 'f16' || a.id === 'f35' ? 0.50 : a.tail ? 0.42 : 0.52); a.tipY = tipY; a.belly = belly;
