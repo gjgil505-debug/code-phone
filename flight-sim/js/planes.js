@@ -153,7 +153,7 @@
 
     // Landing gear at the exact points the flight model uses.
     const big = A.m > 40000, gl = []; A.gear.forEach((g, i) => {
-      const grp = new THREE.Group(), nose = i === 2, y0 = -A.cg + (nose ? A.rise || 0 : 0), R = big ? (id === 'b744' ? 0.62 : 0.56) : id === 'at802' ? 0.42 : A.jet ? 0.32 : A.skis ? 0.27 : 0.36, r = nose ? R * (A.tail ? 0.45 : 0.82) : R, top = A.retract || big ? A.belly * 0.55 - y0 : (A.belly + 0.18) - y0; grp.position.set(g[0], y0, g[1]); part('gear' + i).add(grp); const legTop = A.skis || id === 'at802' ? (nose ? [0, (A.tail ? 0.12 : -0.3) - y0, A.tail ? -0.35 : 0.1] : [-Math.sign(g[0]) * (Math.abs(g[0]) - 0.45), top, 0]) : [0, Math.max(top, 0.8), 0];
+      const grp = new THREE.Group(), nose = i === 2, y0 = -A.cg + (nose ? A.rise || 0 : 0), [R, r1] = { c182: [.22, .18], pa18: [.25, .10], dhc2: [.32, .15], at802: [.37, .19], p51: [.34, .16], f16: [.35, .23], f35: [.44, .30], lj35: [.22, .22], b707: [.58, .50], b744: [.62, .62] }[id], r = nose ? r1 : R, /* real tyre radii */ top = A.retract || big ? A.belly * 0.55 - y0 : (A.belly + 0.18) - y0; grp.position.set(g[0], y0, g[1]); part('gear' + i).add(grp); const legTop = A.skis || id === 'at802' ? (nose ? [0, (A.tail ? 0.12 : -0.3) - y0, A.tail ? -0.35 : 0.1] : [-Math.sign(g[0]) * (Math.abs(g[0]) - 0.45), top, 0]) : [0, Math.max(top, 0.8), 0];
       const cyl = (a, b, rad, mt) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), m = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, d.length(), 10), mats[mt]); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; grp.add(m); };
       cyl([0, r, 0], legTop, big ? 0.16 : 0.045, big ? 'metal' : 'white'); const wh = (x, z) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r * 0.68, r * 0.32, 10, 24), mats.tire); t.rotation.y = Math.PI / 2; t.position.set(x, r, z); t.scale.z = big ? 1.1 : 1; t.castShadow = true; grp.add(t); const h = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.42, r * 0.42, r * 0.4, 14), mats.metal); h.rotation.z = Math.PI / 2; h.position.set(x, r, z); grp.add(h); };
       if (big && !nose) { for (const x of [-0.5, 0.5]) for (const z of [-0.72, 0.72]) wh(x * (id === 'b744' ? 1.1 : 1), z); cyl([0, r, -0.72], [0, r, 0.72], 0.12, 'metal'); if (id === 'b744') for (const x of [-0.5, 0.5]) for (const z of [-0.72, 0.72]) wh(x - Math.sign(g[0]) * 3.4, z + 1.8); } else if (big || (nose && A.jet && id !== 'f16' && id !== 'f35')) { wh(-r * 0.55, 0); wh(r * 0.55, 0); } else wh(0, 0);
@@ -162,6 +162,12 @@
     });
     moving.gear = gl;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; const rt = new THREE.CanvasTexture(rc); rt.anisotropy = 2; mats.skin.map = tex; mats.skin.roughnessMap = mats.skin.metalnessMap = rt;
+    // Bring each airframe to its published length: the tail (and the nose tip on jets) slides along, the wing and cockpit stay put.
+    let zAt = z => z;
+    { G.updateMatrixWorld(true); const gear = new Set(), bb = new THREE.Box3(); for (const k in parts) if (k.startsWith('gear')) parts[k].traverse(o => gear.add(o)); G.traverse(o => { if (o.isMesh && !gear.has(o)) bb.expandByObject(o, true); });
+      const f0 = bb.min.z, b0 = bb.max.z, d = A.len - (b0 - f0), nose = big || A.prop ? 0 : id === 'lj35' ? .42 : .25, zn = A.eye[2] - (id === 'lj35' ? 1 : 1.7), zr = big ? A.len * .19 : 0, kn = 1 + d * nose / (zn - f0), kr = 1 + d * (1 - nose) / (b0 - zr);
+      zAt = z => z > zr ? zr + (z - zr) * kr : z < zn && nose ? zn + (z - zn) * kn : z; const old = new Map(), now = new Map(), seen = new Set(), v = new THREE.Vector3(), inv = new THREE.Matrix4(); G.traverse(o => old.set(o, o.matrixWorld.clone())); now.set(G, old.get(G));
+      G.traverse(o => { if (o === G || gear.has(o)) return; const M = old.get(o).clone(); M.elements[14] = zAt(M.elements[14]); now.set(o, M); inv.copy(now.get(o.parent)).invert().multiply(M).decompose(o.position, o.quaternion, o.scale); if (!o.isMesh) return; if (seen.has(o.geometry)) o.geometry = o.geometry.clone(); const src = o.geometry.userData.src || (o.geometry.userData.src = o.geometry.attributes.position.clone()), a = o.geometry.attributes.position; seen.add(o.geometry); inv.copy(M).invert(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(src, i).applyMatrix4(old.get(o)); v.z = zAt(v.z); v.applyMatrix4(inv); a.setXYZ(i, v.x, v.y, v.z); } a.needsUpdate = true; o.geometry.boundingBox = o.geometry.boundingSphere = null; }); G.updateMatrixWorld(true); }
     // Move the control surfaces. s = flight state.
     const rot = (list, a) => { if (list) for (const p of list) p.quaternion.setFromAxisAngle(p.userData.axis, a); };
     function pose(s, dt) {
@@ -170,7 +176,7 @@
       gl.forEach((g, i) => { const u = 1 - s.gear; g.visible = s.gear > 0.03; if (A.retract) { g.scale.setScalar(1); g.position.y = -A.cg + (i === 2 ? A.rise || 0 : 0) + u * (Math.abs(A.cg) - Math.abs(A.belly)) * 0.9; g.rotation.set(i === 2 ? u * 1.5 * (A.tail ? -1 : 1) : 0, 0, i < 2 ? -g.userData.hinge * u * 1.4 : 0); } });
     }
     G.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
-    return { group: G, parts, moving, mats, pose, dispose() { G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); tex.dispose(); rt.dispose(); } };
+    return { group: G, zAt, parts, moving, mats, pose, dispose() { G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (const k in mats) mats[k].dispose(); tex.dispose(); rt.dispose(); } };
   }
   root.Planes = { build, catmull, loftBody, loftWing };
 })(typeof self !== 'undefined' ? self : globalThis);
