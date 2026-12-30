@@ -1,0 +1,52 @@
+// Aircraft skin and glass. Paint is projected per pixel, so edges stay crisp; seams, rivets, dents and dirt are worked out up close;
+// windows trace a ray into the cabin, so you see seats, people and daylight through the far side.
+(function (root) {
+  'use strict';
+  // pan: panel length, panel height, rib spacing, kind (0 painted metal, 1 fabric, 2 military, 3 bare metal). cab: half width, floor, ceiling, front, back
+  // post: up to three window posts [x, x, x, half width]. ppl: how many rows of seats behind the pilot. exh: stain [height, start, size]
+  const SPEC = {
+    c182: { pan: [.62, .34, .42, 0], cab: [.53, -.42, .88, -1.0, 1.3], ppl: 1, exh: [-.52, -1.5, .10] }, pa18: { pan: [.80, .50, .30, 1], cab: [.38, -.40, .82, -.95, 1.0], ppl: 1, exh: [-.44, -1.3, .08] },
+    dhc2: { pan: [.55, .36, .45, 0], cab: [.64, -.55, 1.08, -1.5, 1.6], ppl: 2, exh: [-.66, -1.5, .12] }, at802: { pan: [.60, .40, .50, 0], cab: [.42, .6, 1.8, .1, 1.7], ppl: 0, exh: [.30, -1.0, .22] },
+    p51: { pan: [.58, .30, .40, 3], cab: [.3, .3, 1.1, -.3, 1.6], ppl: 0, exh: [.20, -1.1, .15] }, f16: { pan: [.85, .42, .62, 2], cab: [.4, .4, 1.3, -4, -1.5], ppl: 0, exh: [0, 99, 1] }, f35: { pan: [1.3, .60, .95, 2], cab: [.4, .4, 1.3, -5, -2], ppl: 0, exh: [0, 99, 1] },
+    lj35: { pan: [.90, .42, .50, 0], cab: [.74, -.55, .86, -5.4, 2.0], ppl: 6, exh: [0, 99, 1], post: [0, .44, -.44, .025] }, b707: { pan: [1.9, .95, 1.1, 0], cab: [1.8, -.35, 2.0, -18.6, 16], ppl: 9, exh: [0, 99, 1], post: [0, .62, -.62, .05] }, b744: { pan: [2.4, 1.2, 1.4, 0], cab: [3.1, .6, 6.6, -25.4, 26], ppl: 9, exh: [0, 99, 1], post: [0, .80, -.80, .06] }
+  };
+  const VARY = `varying vec3 vRest, vRN, vRD; varying float vAK;`;
+  const PARS = `${VARY} uniform sampler2D uPaint, uRough; uniform vec4 uBx, uPan, uPost, uCutA, uCutB, uSeat; uniform vec2 uBy; uniform vec3 uCabA, uExh, uHorC, uAmbC; uniform vec2 uCabB; uniform float uThr; float gGlass, gH; vec4 gRo; vec3 gThru;
+float sat1(float x) { return clamp(x, 0.0, 1.0); } float hs(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
+float ln(float d, float w, float px) { return sat1(1.25 - d / max(w, px)) * min(1.0, w / px); }
+float eld(vec2 q) { return min(fract(q.x), 1.0 - fract(q.x)) * q.y; }
+vec4 cabin(vec3 o, vec3 d) { // rgb = what is inside, a = daylight through the far window
+  vec3 c = vec3(0.10, 0.10, 0.095); vec2 best = vec2(1e9, 0.0); float t = ((d.x > 0.0 ? uCabA.x : -uCabA.x) - o.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), a = 0.0; vec3 h = o + d * t;
+  float ty = ((d.y > 0.0 ? uCabA.z : uCabA.y) - o.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), tz = ((d.z > 0.0 ? uCabB.y : uCabB.x) - o.z) / (abs(d.z) < 1e-4 ? 1e-4 : d.z);
+  if (ty > 0.0 && ty < t) { t = ty; c = d.y > 0.0 ? vec3(0.17, 0.165, 0.15) : vec3(0.02); } else if (t > 0.0) { float u = (h.z - uBx.x) / (uBx.y - uBx.x), v = clamp((h.y - uBy.x) / (uBy.y - uBy.x), 0.01, 0.99); a = 1.0 - smoothstep(0.08, 0.16, textureLod(uRough, vec2(u, 0.75 + 0.25 * v), 0.0).g); }
+  if (tz > 0.0 && tz < t) { t = tz; a = d.z < 0.0 ? 0.55 : 0.0; c = vec3(0.05); }
+  for (int i = 0; i < 6; i++) { float row = floor(float(i) / 2.0); if (row > uSeat.w) break; float sx = i % 2 == 0 ? uSeat.x : -uSeat.x; if (i % 2 == 1 && abs(uSeat.x) < 0.05) continue; vec3 e = vec3(sx, uSeat.y, uSeat.z + row * 0.92); if (uSeat.w > 5.0 && row > 0.5) { float k = floor((o.z - uSeat.z) / 0.86 + row - 1.5); e.z = uSeat.z + max(k, 1.0) * 0.86; }
+    for (int j = 0; j < 3; j++) { if (j < 2 && i > 0) continue; vec3 r = j == 0 ? vec3(0.10, 0.13, 0.115) : j == 1 ? vec3(0.23, 0.32, 0.14) : vec3(0.23, 0.46, 0.07), ce = e + (j == 0 ? vec3(0.0) : j == 1 ? vec3(0.0, -0.44, 0.02) : vec3(0.0, -0.36, 0.24)); vec3 oc = (o - ce) / r, dd = d / r; float A = dot(dd, dd), B = dot(oc, dd), C = dot(oc, oc) - 1.0, D = B * B - A * C; if (D > 0.0) { float s = (-B - sqrt(D)) / A; if (s > 0.0 && s < t) { t = s; a = 0.0; vec3 n = normalize((oc + dd * s) / r); c = (j == 0 ? vec3(0.26, 0.17, 0.12) : j == 1 ? vec3(0.05, 0.075, 0.12) : vec3(0.075, 0.066, 0.055)) * (0.55 + 0.65 * max(n.y, 0.0)); } } } }
+  return vec4(c, a); }`;
+  const MAP = `{ vec3 R = vRest, N0 = normalize(vRN); if (uCutA.w > 0.5) { vec3 q = R - uCutA.xyz; if (abs(q.x) < uCutB.x && q.y < uCutB.y && q.y > -1.0 && q.z > -uCutB.z && q.z < uCutB.w) discard; }
+  float u = (R.z - uBx.x) / (uBx.y - uBx.x), v = clamp((R.y - uBy.x) / (uBy.y - uBy.x), 0.004, 0.996), ay = abs(N0.y), dw = max(fwidth(ay) * 0.7, 0.004), top = vAK > 1.5 ? 0.0 : vAK > 0.5 ? 1.0 : smoothstep(uThr - dw, uThr + dw, ay);
+  vec2 us = N0.x < 0.0 ? vec2(u, 0.75 + 0.25 * v) : vec2(1.0 - u, 0.5 + 0.25 * v), ut = vec2((R.x - uBx.z) / (uBx.w - uBx.z), 0.5 - 0.5 * u), g0 = vec2(u, 0.25 * v), gx = dFdx(g0), gy = dFdy(g0);
+  vec4 rs = textureGrad(uRough, us, gx, gy); vec4 pa = mix(textureGrad(uPaint, us, gx, gy), texture2D(uPaint, ut), top); gRo = mix(rs, texture2D(uRough, ut), top); gGlass = vAK < 0.5 ? 1.0 - smoothstep(0.08, 0.16, rs.g) : 0.0; gThru = vec3(0.0); gH = 0.0;
+  float px = max(length(dFdx(R)), length(dFdy(R))); if (gGlass > 0.5 && R.z < uCabB.x + 2.2) { float p = 1.0; for (int i = 0; i < 3; i++) p = min(p, uPost.w > 0.0 ? smoothstep(uPost.w, uPost.w + px, abs(R.x - uPost[i])) : 1.0); gGlass *= mix(p, 1.0, step(0.62, abs(N0.x))); }
+  vec3 c = pa.rgb; float kind = uPan.w, near1 = sat1(1.6 - px * 90.0), near2 = sat1(1.5 - px * 260.0);
+  if (gGlass < 0.99) { vec2 P = vAK > 1.5 ? vec2(R.z, R.y) : top > 0.5 ? (vAK > 0.5 ? vec2(R.x, R.z - abs(R.x) * uThr * 0.0) : vec2(R.z, R.x)) : vec2(R.z, R.y); float a1 = vAK > 0.5 && vAK < 1.5 ? uPan.z : uPan.x, a2 = vAK > 0.5 && vAK < 1.5 ? uPan.x * 0.9 : uPan.y, row = floor(P.y / a2), zz = P.x / a1 + (vAK > 0.5 ? 0.0 : hs(vec2(row, 7.0)) * 0.6), d1 = eld(vec2(zz, a1)), d2 = eld(vec2(P.y / a2, a2)), hp = hs(vec2(floor(zz), row)), sc = clamp(uPan.x / 0.7, 1.0, 2.4);
+    if (kind < 0.5 || kind > 1.5) { float gr = max(ln(d1, 0.0022 * sc, px), ln(d2, 0.0022 * sc, px)); c *= 1.0 - (kind > 1.5 ? 0.42 : 0.34) * gr; float rv = 0.0; if (near2 > 0.0 && kind < 2.5 || kind > 2.5 && near2 > 0.0) { float q1 = length(vec2(d1 - 0.016, (fract(P.y / 0.034) - 0.5) * 0.034)), q2 = length(vec2(d2 - 0.016, (fract(P.x / 0.034) - 0.5) * 0.034)); rv = sat1(1.0 - min(q1, q2) / 0.0042) * near2; c *= 1.0 - 0.22 * smoothstep(0.0, 0.5, rv) * (1.0 - smoothstep(0.5, 1.0, rv)); }
+      c *= 1.0 + (hp - 0.5) * (kind > 2.5 ? 0.075 : kind > 1.5 ? 0.07 : 0.018); gRo.g += (hp - 0.5) * (kind > 2.5 ? 0.09 : 0.03); float fz = fract(zz), fy = fract(P.y / a2); gH = near1 * (-gr * 0.0011 * sc + rv * 0.0007) + (kind > 1.5 && kind < 2.5 ? 0.0003 : 0.0011) * sc * 16.0 * fz * (1.0 - fz) * fy * (1.0 - fy) * (hp - 0.35); }
+    else { float rb = vAK > 0.5 ? abs(cos(3.14159 * P.x / a1)) : abs(cos(3.14159 * P.y / 0.26)); gH = 0.0035 * pow(rb, 14.0) + near1 * 0.0002 * ns(R.zy * 160.0); c *= 1.0 - 0.10 * pow(rb, 40.0); }
+    float st = ns(vec2(R.z * 0.9 + R.x * 0.2, (R.y + R.x * 0.7) * 13.0)) * 0.6 + ns(vec2(R.z * 3.0, (R.y - R.x) * 5.0)) * 0.4, low = smoothstep(0.15, -0.75, N0.y), gm = smoothstep(0.42, 0.95, st) * (kind > 1.5 ? 0.16 : 0.055) + low * 0.12 * st; c = mix(c, vec3(0.085, 0.072, 0.058), gm); gRo.g += gm * 0.9;
+    float ez = R.z - uExh.y; if (ez > 0.0 && ez < 4.5 && vAK < 0.5) { float e = exp(-pow((R.y - uExh.x - ez * 0.03) / (uExh.z * (1.0 + ez * 0.7)), 2.0)) * exp(-ez * 0.75) * (0.6 + 0.6 * st); c = mix(c, vec3(0.025), sat1(e * 0.65)); gRo.g += e * 0.4; } }
+  if (gGlass > 0.01) { vec4 k = cabin(R, normalize(vRD)); gThru = mix(uHorC * 0.75, uAmbC * 0.35, sat1(0.35 - normalize(vRD).y * 2.5)) * k.a * gGlass * 0.72; c = mix(c, k.rgb * (1.0 - k.a), gGlass); }
+  diffuseColor.rgb *= c; }`;
+  function patch(THREE, m, id, o) { // o: {paint, rough, box, thr, eye, U}
+    const S = SPEC[id], V = (...a) => new THREE['Vector' + a.length](...a), b = o.box, c = S.cab, U = o.U || {}, un = { uPaint: { value: o.paint }, uRough: { value: o.rough }, uBx: { value: V(b.z0, b.z1, b.x0, b.x1) }, uBy: { value: V(b.y0, b.y1) }, uPan: { value: V(...S.pan) }, uPost: { value: V(...(S.post || [0, 0, 0, 0])) }, uCabA: { value: V(c[0], c[1], c[2]) }, uCabB: { value: V(c[3], c[4]) }, uExh: { value: V(...S.exh) }, uThr: { value: o.thr || .82 }, uSeat: { value: V(o.eye[0], o.eye[1] - .02, o.eye[2] + .03, S.ppl) }, uCutA: { value: V(0, o.eye[1], o.eye[2], 0) }, uCutB: { value: V(1, 1, 1, 1) }, uHorC: U.uHor || { value: V(.7, .85, 1.0) }, uAmbC: U.uAmb || { value: V(.4, .5, .6) } };
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, un); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aR, aN; attribute float aK; ' + VARY).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = aR; vRN = aN; vAK = aK; vRD = ((modelMatrix * vec4(position, 1.0)).xyz - cameraPosition) * mat3(modelMatrix);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PARS).replace('#include <map_fragment>', MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(clamp(gRo.g, 0.05, 1.0), 0.03, gGlass);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gRo.b * (1.0 - gGlass);')
+        .replace('#include <normal_fragment_maps>', '{ vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1), k = gH * (1.0 - gGlass); vec2 dh = clamp(vec2(dFdx(k), dFdy(k)), -0.35 * vec2(length(sx), length(sy)), 0.35 * vec2(length(sx), length(sy))); normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2)); }')
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += gThru;'); };
+    m.customProgramCacheKey = () => 'skin'; return un;
+  }
+  // Real glass: what is behind shows through, reflections sit on top at full strength.
+  function glass(THREE, tint, a, o) { const m = new THREE.MeshStandardMaterial(Object.assign({ color: tint, roughness: .03, metalness: 0, transparent: true, opacity: a, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, o)); return m; }
+  root.Skin = { patch, glass, SPEC };
+})(typeof self !== 'undefined' ? self : globalThis);
