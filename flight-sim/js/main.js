@@ -25,7 +25,7 @@
     });
   }
 
-  let world, ac, plane, cock, flight, snd = Sound.create(), wreckage = null, view = 'chase', target = null, time = 0, lastT = 0, acc = 0, env, nav = { a: null, d: 0, brg: 0 }, mist = null;
+  let world, ac, plane, cock, flight, snd = Sound.create(), wreckage = null, view = 'chase', target = null, time = 0, lastT = 0, env, nav = { a: null, d: 0, brg: 0 }, mist = null;
   const cam = { p: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, ox: 0, oy: 0, idle: 9, shake: 0, q: new THREE.Quaternion(), fov: 52, orbit: .7, zoom: 1 }, E = new THREE.Euler(0, 0, 0, 'YXZ'), Q1 = new THREE.Quaternion(), V1 = new THREE.Vector3(), tr = [null, null, null, null];
   const inp = { px: 0, py: 0, keys: {}, yaw: 0, brake: false, spray: false };
 
@@ -50,7 +50,7 @@
     if (plane.broken) hangar(ac.id); wreckage = null; G.clearPuffs(); snd.fire(0); const a = world.airports[cfg.port]; inp.brake = inp.spray = false; mist = null; tr.fill(null);
     if (cfg.start === 'air') { const d = Math.max(4200, ac.vref * 45), [x, z] = at(a, -a.len / 2 - d, 0); let hi = a.elev; for (let q = 0; q < 1; q += .05) hi = Math.max(hi, env.ground(lerp(x, a.x, q), lerp(z, a.z, q))); flight.reset(x, z, a.hdg, { alt: hi + 320 + ac.cruise * .5, speed: ac.cruise / KT * (ac.fbw ? .55 : .75) }); }
     else { const [x, z] = at(a, -a.len / 2 + Math.max(26, ac.len * .8), 0); flight.reset(x, z, a.hdg); }
-    flight.s.crashed = null; cam.yaw = flight.s.hdg; cam.pitch = 0; cam.ox = cam.oy = 0; cam.idle = 9; target = null; plane.pose(flight.s, 0); acc = 0; hints = cfg.start === 'air' ? 2 : 0; coach = 0;
+    flight.s.crashed = null; cam.yaw = flight.s.hdg; cam.pitch = 0; cam.ox = cam.oy = 0; cam.idle = 9; target = null; plane.pose(flight.s, 0); hints = cfg.start === 'air' ? 2 : 0; coach = 0;
   }
 
   // ---- what you see
@@ -134,14 +134,17 @@
   }
   // In the menu the plane sits left of the panel, so shift the picture.
   function shift() { const m = mode === 'menu' && W > H, k = m ? Math.min(300, W * .42) / 2 : 0, y = mode === 'menu' && W <= H ? H * .06 : 0; if (shift.k === k + y && shift.w === W) return; shift.k = k + y; shift.w = W; for (const c of G.cams) { if (k || y) c.setViewOffset(W, H, k, y, W, H); else c.clearViewOffset(); } }
+  // Move by exactly the time that passed. The phone's clock comes in whole milliseconds, so even it out first.
+  let even = 0; const evenly = d => even = Math.abs(d - even) > .006 ? d : even + (d - even) * .08;
+  function fly(dt) { const n = Math.max(1, Math.ceil(dt * 240 - 1e-6)); for (let i = 0; i < n; i++) flight.step(dt / n); }
   function tick(now) {
-    requestAnimationFrame(tick); if (!lastT) { lastT = now; return; } const raw = now - lastT; lastT = now; const dt = Math.min(.1, raw / 1000), s = flight.s, run = mode === 'fly' || mode === 'crash'; if (document.hidden) return; if (mode === 'set' && back !== 'menu' || mode === 'map' || mode === 'pause') { if (!tick.once) { tick.once = 1; } else if ((tick.n = (tick.n || 0) + 1) % 8) return; } else tick.once = 0;
-    if (run) { time += dt; controls(dt); acc += dt; const h0 = s.hdg; while (acc > 1 / 240) { acc -= 1 / 240; flight.step(1 / 240); } s.turn = lerp(s.turn || 0, wrap(s.hdg - h0) / Math.max(dt, .004), .2); while (s.events.length) onEvent(s.events.shift()); if (s.crashed && mode === 'fly' && time - (cam.hit || 0) > 3.4) { card('Crashed', s.crashed, 'Fly again'); $('cAgain').textContent = 'Start over'; screen('crash'); show('cAgain', false); } else if (mode !== 'crash') show('cAgain', true); }
-    else if (mode === 'menu') { time += dt; flight.inp.throttle = 0; flight.inp.pitch = flight.inp.roll = 0; if (cfg.start === 'runway') { acc += dt; while (acc > 1 / 240) { acc -= 1 / 240; flight.step(1 / 240); } s.events.length = 0; } }
+    requestAnimationFrame(tick); if (!lastT) { lastT = now; return; } if (G.half && now - lastT < 25) return; const raw = now - lastT; lastT = now; const dt = evenly(Math.min(.1, raw / 1000)), s = flight.s, run = mode === 'fly' || mode === 'crash'; if (document.hidden) return; if (mode === 'set' && back !== 'menu' || mode === 'map' || mode === 'pause') { if (!tick.once) { tick.once = 1; } else if ((tick.n = (tick.n || 0) + 1) % 8) return; } else tick.once = 0;
+    if (run) { time += dt; controls(dt); const h0 = s.hdg; fly(dt); s.turn = lerp(s.turn || 0, wrap(s.hdg - h0) / Math.max(dt, .004), .2); while (s.events.length) onEvent(s.events.shift()); if (s.crashed && mode === 'fly' && time - (cam.hit || 0) > 3.4) { card('Crashed', s.crashed, 'Fly again'); $('cAgain').textContent = 'Start over'; screen('crash'); show('cAgain', false); } else if (mode !== 'crash') show('cAgain', true); }
+    else if (mode === 'menu') { time += dt; flight.inp.throttle = 0; flight.inp.pitch = flight.inp.roll = 0; if (cfg.start === 'runway') { fly(dt); s.events.length = 0; } }
     { let b = null, d = 1e18; world.airports.forEach((a, i) => { const q = Math.hypot(a.x - s.p.x, a.z - s.p.z) * (target === i ? 0 : 1); if (q < d) { d = q; b = a; } }); if (target != null) b = world.airports[target]; nav.a = b; nav.d = Math.hypot(b.x - s.p.x, b.z - s.p.z); nav.brg = Math.atan2(b.x - s.p.x, -(b.z - s.p.z)); }
-    camera(dt); shift(); G.planeRoot.position.set(s.p.x - cam.p.x, s.p.y - cam.p.y, s.p.z - cam.p.z); G.planeRoot.quaternion.set(s.q.x, s.q.y, s.q.z, s.q.w); G.planeRoot.updateMatrixWorld(true); G.U.uCam.value.set(cam.p.x, cam.p.y, cam.p.z); plane.pose(s, run || mode === 'menu' ? dt : 0); for (const f of flames) { f.visible = s.ab > .02; f.material.uniforms.a.value = s.ab; f.material.uniforms.t.value = time; } if (cock.group.visible) cock.update(s, nav, G.U.uAmb.value.y * (.6 + .4 * sunP) + .12, time);
+    camera(dt); shift(); G.planeRoot.position.set(s.p.x - cam.p.x, s.p.y - cam.p.y, s.p.z - cam.p.z); G.planeRoot.quaternion.set(s.q.x, s.q.y, s.q.z, s.q.w); G.planeRoot.updateMatrixWorld(true); G.U.uCam.value.set(cam.p.x, cam.p.y, cam.p.z); plane.pose(s, run || mode === 'menu' ? dt : 0); for (const f of flames) { f.visible = s.ab > .02; f.material.uniforms.a.value = s.ab; f.material.uniforms.t.value = time; } if (cock.group.visible) cock.update(s, nav, G.U.uAmb.value.y * (.6 + .4 * sunP) + .12, time, G.info.tier > 3);
     if (mode === 'fly' && !s.crashed) { trails(dt); gauges(); advice(dt); snd.frame(s, ac, view === 'seat', surface(s.p.x, s.p.z, s.ground || 0).snow); } else if (s.crashed) snd.quiet(); if (run) wreckStep(dt); sunOnPlane(s.p);
-    const gy = env.ground(cam.p.x, cam.p.z), foc = s.crashed && wreckage && wreckage.at ? wreckage.at : s.p, fg = env.ground(foc.x, foc.z), low = foc.y - fg < 14 + ac.cg, sn = low && surface(foc.x, foc.z, fg).snow, size = Math.max(ac.span, ac.len); G.frame({ cam: cam.p, quat: cam.q, fov: cam.fov, camAgl: Math.max(.5, cam.p.y - gy), planeSize: size, seat: view === 'seat' && !flight.s.crashed, planeAgl: s.p.y - (s.ground ?? fg), sunOnPlane: sunP, g: view === 'seat' && !calm ? s.g : 1, dt, time, track: low && (sn || G.trackLive) ? { x: foc.x, z: foc.z, size: ac.m > 40000 ? 90 : 34, depth: sn && cam.p.y - gy < 40 ? .20 : 0 } : null }); if (mode === 'fly') G.pace(raw);
+    const gy = env.ground(cam.p.x, cam.p.z), foc = s.crashed && wreckage && wreckage.at ? wreckage.at : s.p, fg = env.ground(foc.x, foc.z), low = foc.y - fg < 14 + ac.cg, sn = low && surface(foc.x, foc.z, fg).snow, size = Math.max(ac.span, ac.len); G.frame({ cam: cam.p, quat: cam.q, fov: cam.fov, camAgl: Math.max(.5, cam.p.y - gy), planeSize: size, seat: view === 'seat' && !flight.s.crashed, planeAgl: s.p.y - (s.ground ?? fg), sunOnPlane: sunP, g: view === 'seat' && !calm ? s.g : 1, dt, time, track: low && (sn || G.trackLive) ? { x: foc.x, z: foc.z, size: ac.m > 40000 ? 90 : 34, depth: sn && cam.p.y - gy < 40 ? .20 : 0 } : null }); if (mode === 'fly' || mode === 'menu') G.pace(raw);
   }
 
   async function boot() {
