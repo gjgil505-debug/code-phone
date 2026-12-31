@@ -110,11 +110,14 @@
         const cb = Math.cos(s.bank), sb = Math.sin(s.bank), tq = G * Math.abs(sb) * Math.abs(Math.tan(clamp(s.bank, -1.35, 1.35))) / V, rmax = ac.pitch * DEG, amax = ac.amax * DEG; let qw;
         if (inp.help) {
           if (Math.abs(inp.pitch) > 0.02) s.thT = clamp(s.thT + inp.pitch * dt * rmax, s.pitch - 0.2, s.pitch + 0.2); s.thT = clamp(s.thT, -1.0, 1.0); if (al > amax) s.thT = Math.min(s.thT, s.pitch - (al - amax) * 1.5);
-          if (s.onGround && inp.pitch <= 0.02) s.thT = ac.tail && s.ias > ac.vs * 0.45 ? s.thT + clamp(0.03 - s.thT, -dt * 0.12, dt * 0.12) : s.pitch; qw = clamp((s.thT - s.pitch) * 2.4, -rmax, rmax) / Math.max(0.35, Math.abs(cb)) + tq * (cb > 0 ? 1 : 0);
+          // Close to stalling, help only lets the plane climb as steeply as its speed allows. Left free near the ground so you can flare.
+          let aim = s.thT; if (!s.onGround && s.agl > ac.cg + 5) aim = Math.min(aim, al + clamp((s.ias * 1.944 / ac.vs * Math.sqrt(Math.max(cb, 0.3)) - 1.28) * 0.6, 0.05 - 0.25 * clamp((s.agl - ac.cg - 20) / 80, 0, 1), 1.2));
+          if (s.onGround && inp.pitch <= 0.02) s.thT = ac.tail && s.ias > ac.vs * 0.45 ? s.thT + clamp(0.03 - s.thT, -dt * 0.12, dt * 0.12) : s.pitch; if (s.onGround || !(s.thE < s.thT)) s.thE = s.thT; s.thE = aim < s.thT || s.thE < s.thT ? s.thE + clamp(aim - s.thE, -dt * 0.4, dt * 0.15) : s.thT; qw = clamp((s.thE - s.pitch) * 2.4, -rmax, rmax) / Math.max(0.35, Math.abs(cb)) + tq * (cb > 0 ? 1 : 0);
         } else { qw = inp.pitch * rmax + (Math.abs(inp.pitch) < 0.03 ? G * cb * Math.cos(s.pitch) / V * 0 + tq : 0); s.thT = s.pitch; }
         const gl = (ac.gmax - 0.2) * G / V; qw = clamp(qw, -gl * 0.5, gl); if (al > amax) qw = Math.min(qw, (amax - al) * 4); if (al < -0.12) qw = Math.max(qw, (-0.12 - al) * 4);
-        e = hold(q, qw, I.x, C) - Cmb; e /= 1.28; const rm = ac.roll * DEG;
-        const pw = s.onGround ? -s.bank * 2 : inp.help ? clamp((inp.roll * ac.bank * DEG - s.bank) * 2, -rm, rm) : inp.roll * rm; l = (hold(p, pw, I.z, B) - Clb) / Math.max(0.05, da);
+        e = hold(q, qw, I.x, C) - Cmb; e /= 1.28; const rm = ac.roll * DEG; // a steep bank needs spare speed: help holds it back when slow
+        const tip = Math.max(0.42, Math.acos(Math.min(1, 1 / Math.max(1, (s.ias * 1.944 / ac.vs / 1.22) ** 2))));
+        const pw = s.onGround ? -s.bank * 2 : inp.help ? clamp((inp.roll * Math.min(ac.bank * DEG, tip) - s.bank) * 2, -rm, rm) : inp.roll * rm; l = (hold(p, pw, I.z, B) - Clb) / Math.max(0.05, da);
         const turn = s.onGround ? 0 : G * sb * Math.cos(s.pitch) / V, trk = s.onGround && inp.help ? s.steer * 0.16 : turn; y = (hold(r, trk + inp.yaw * 0.12 + (s.onGround ? 0 : be * 1.2), I.y, B) - Cnb) / 0.0657;
         if (s.onGround && ac.tail && !(inp.pitch > 0.02) && s.ias < ac.vs * 0.5) e = 0.25;
       } else { e = inp.pitch * 0.40 / (1 + Q / (ac.id === 'p51' ? 9000 : 14000)) + s.trim + (slow ? 0.05 : 0); l = inp.roll * 0.6; y = inp.yaw * 0.6 + (s.onGround ? inp.roll * 0.3 : 0); s.thT = s.pitch; }
