@@ -49,6 +49,7 @@
           for (const n of names) g.setAttribute(n, new THREE.BufferAttribute(out[n], L[0].geometry.attributes[n].itemSize)); g.setIndex(new THREE.BufferAttribute(idx, 1)); const m = new THREE.Mesh(g, L[0].material); m.castShadow = L[0].castShadow; m.receiveShadow = L[0].receiveShadow; m.renderOrder = L[0].renderOrder; m.userData = L[0].userData; const gone = new Set(L.map(c => c.geometry)); for (const c of L) o.remove(c); gone.forEach(q => q.dispose()); o.add(m); } } }
 
   function build(THREE, ac, opt) {
+    if (root.Models && root.Models.ready(ac.id) && !(opt && opt.plain)) return root.Models.build(THREE, ac, opt);
     opt = opt || {}; const A = ac, id = ac.id, G = new THREE.Group(), parts = {}, moving = {}, hs = A.span / 2; const lev = opt.levels ?? 2;
     const box = { z0: A.front - 1, z1: A.back + 1, y0: -A.cg, y1: 0, x0: -hs - 0.6, x1: hs + 0.6 }; box.y1 = { c182: 1.6, pa18: 1.2, dhc2: 1.3, at802: 2.1, p51: 2.2, f16: 3.1, f35: 2.5, lj35: 2.4, b707: 8.5, b744: 13.6 }[id];
     // One 2048 x 2048 paint sheet: left side, right side, then the view from above.
